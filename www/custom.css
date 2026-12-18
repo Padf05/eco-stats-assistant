@@ -1,0 +1,289 @@
+/* EMA "field notebook" look. Linked from app.R; theme variables come from bs_theme(). */
+
+:root {
+  --ema-shadow: 0 1px 2px rgba(20, 64, 47, .06), 0 2px 8px rgba(20, 64, 47, .06);
+  --ema-green-soft: #EAF1ED;
+  --ema-border: #DCE5E1;
+  --ema-muted: #586864;
+  /* Bootstrap 5.3 has no heading-font variable, so the rules below that use it
+     need it defined here (same fonts as heading_font in make_theme()). */
+  --bs-heading-font-family: "Source Serif 4", Georgia, serif;
+}
+
+body { color: #1F2A27; }
+.text-muted, .help-block, .form-text { color: var(--ema-muted) !important; }
+
+/* ---- Header and sidebar ------------------------------------------------------ */
+.navbar.navbar-static-top,
+header.navbar {
+  background: #14402F;
+  color: #fff;
+  border-bottom: 0;
+}
+.navbar .bslib-page-title,
+.navbar .navbar-brand {
+  color: #fff;
+  font-family: var(--bs-heading-font-family, Georgia, serif);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+.bslib-sidebar-layout > .sidebar {
+  background: var(--ema-green-soft);
+  border-right: 1px solid var(--ema-border);
+}
+.sidebar h6, .sidebar .sidebar-title {
+  text-transform: uppercase;
+  font-size: .72rem;
+  letter-spacing: .08em;
+  color: var(--ema-muted);
+}
+.sidebar-help { display: inline-block; margin-top: .75rem; font-size: .85rem; }
+
+/* ---- Cards, tabs, value boxes ------------------------------------------------ */
+.card {
+  box-shadow: var(--ema-shadow);
+  border-color: var(--ema-border);
+}
+.card-header {
+  font-family: var(--bs-heading-font-family, Georgia, serif);
+  font-weight: 600;
+}
+.nav-underline .nav-link { font-weight: 500; border-bottom-width: 3px; }
+.nav-underline .nav-link.active { font-weight: 600; border-bottom-width: 3px; }
+.card-header .nav-link .bi, .nav-link .bi { margin-right: .25rem; }
+
+.bslib-value-box .value-box-title {
+  text-transform: uppercase;
+  font-size: .72rem;
+  letter-spacing: .06em;
+}
+.bslib-value-box .value-box-value {
+  font-family: var(--bs-heading-font-family, Georgia, serif);
+}
+.bslib-value-box p { font-size: .8rem; margin-bottom: 0; }
+.vb-slot { display: contents; }
+/* The warning value box uses dark text for contrast. */
+.bslib-value-box.text-bg-warning, .vb-status--warn, .vb-status--fail { color: #2B2B20 !important; }
+
+.tab-hint { color: var(--ema-muted); margin: .5rem 0 .75rem; }
+
+/* ---- Badges, lists, alerts --------------------------------------------------- */
+.badge { font-weight: 600; }
+.badge.text-bg-warning { color: #2B2B20 !important; }
+
+.list-group-item-action:hover { background: var(--ema-green-soft); }
+.list-group-item.active { background: #1F6B4A; border-color: #1F6B4A; color: #fff; }
+.list-group-item.active small, .list-group-item.active .eco-rank-warn { color: #fff; }
+
+.eco-rank-row { cursor: pointer; }
+.eco-rank-row--weak { color: var(--ema-muted); }
+.eco-rank-warn { font-size: .78rem; font-weight: 600; color: #5B3F0C; }
+
+.alert { border-left: 4px solid currentColor; }
+.alert-success { background: #E4F1EA; color: #1C4A36; border-color: #2E7D5B; }
+.alert-warning { background: #FDF1DC; color: #5B3F0C; border-color: #E8A33D; }
+
+.ema-tip { border-bottom: 1px dotted var(--ema-muted); cursor: help; }
+
+/* ---- Code and tables --------------------------------------------------------- */
+pre.shiny-text-output, pre {
+  background: #F0F4F2;
+  border: 1px solid var(--ema-border);
+  border-radius: .5rem;
+  padding: .75rem 1rem;
+}
+pre { font-size: .82rem; line-height: 1.5; }
+.code-pane { max-height: 520px; overflow-y: auto; }
+#imp_code { white-space: pre-wrap; }
+.imp-scroll { overflow: auto; }
+/* Fallback preview (no DT): one scroll box, column names stay on top. */
+.imp-scroll--preview { max-height: 45vh; border: 1px solid var(--ema-border); border-radius: .5rem; }
+.imp-scroll--preview table { white-space: nowrap; margin-bottom: 0; }
+.imp-scroll--preview thead th { position: sticky; top: 0; z-index: 1; background: #EEF4F0; }
+/* DT preview: DT owns both scrollbars (fixed header + sideways bar always visible). */
+.imp-preview { min-width: 0; position: relative; min-height: 2.5rem; }
+.imp-preview .ema-na { color: #8A948F; font-style: italic; }
+.imp-preview .dataTables_scrollBody, .imp-preview .dt-scroll-body { border-bottom: 1px solid var(--ema-border); }
+.imp-preview table.dataTable td, .imp-preview table.dataTable th { white-space: nowrap; }
+/* Fixed first column needs a solid background so scrolled cells do not show through. */
+.imp-preview table.dataTable thead tr > .dtfc-fixed-left,
+.imp-preview div.dtfc-left-top-blocker, .imp-preview div.dtfc-right-top-blocker { background-color: #EEF4F0; }
+.imp-preview table.dataTable thead tr > .dtfc-fixed-left { border-right: 1px solid #C5D3CD; }
+.imp-preview table.dataTable tbody tr > .dtfc-fixed-left { border-right: 1px solid var(--ema-border); }
+.imp-scroll--raw { max-height: 160px; }
+
+table.dataTable thead th {
+  background: #EEF4F0;
+  border-bottom: 2px solid #C5D3CD !important;
+  font-weight: 600;
+}
+table.dataTable tbody tr:hover > * { background-color: #F0F6F2 !important; }
+.dataTables_wrapper, table.dataTable { font-size: .88rem; }
+
+.shiny-plot-output { background: #fff; border-radius: .5rem; }
+
+/* ---- Teaching pieces --------------------------------------------------------- */
+.diag-summary {
+  display: flex;
+  gap: .9rem;
+  align-items: flex-start;
+  padding: .9rem 1.1rem;
+  margin-bottom: 1rem;
+  border-radius: .6rem;
+  border-left: 4px solid;
+}
+.diag-summary-head { font-family: var(--bs-heading-font-family, Georgia, serif); font-weight: 600; font-size: 1.05rem; }
+.diag-summary--pass { background: #E4F1EA; color: #1C4A36; border-color: #2E7D5B; }
+.diag-summary--warn { background: #FDF1DC; color: #5B3F0C; border-color: #E8A33D; }
+.diag-summary--fail { background: #FBE9E6; color: #6E1F17; border-color: #A93226; }
+.diag-help { color: inherit; font-size: .85rem; text-decoration: underline; vertical-align: baseline; }
+
+.callout-plain {
+  background: #F0F6F2;
+  border-left: 4px solid #1F6B4A;
+  border-radius: .5rem;
+  padding: .9rem 1.1rem;
+  margin-bottom: 1rem;
+}
+.callout-label {
+  text-transform: uppercase;
+  font-size: .7rem;
+  letter-spacing: .08em;
+  font-weight: 600;
+  color: #16513A;
+}
+
+.empty-state { text-align: center; padding: 1.5rem 1rem; color: var(--ema-muted); }
+.empty-state h5 { color: #1F2A27; margin-top: .5rem; }
+
+.ema-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  margin-bottom: .75rem;
+  font-size: .85rem;
+  color: var(--ema-muted);
+}
+.ema-step { display: inline-flex; align-items: center; gap: .4rem; }
+.ema-step-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  background: #1F6B4A; color: #fff; font-weight: 600; font-size: .75rem;
+}
+.ema-step.is-done .ema-step-n { background: #2E7D5B; }
+
+.code-lesson dt { font-weight: 600; margin-top: .5rem; }
+.code-lesson dd { margin-bottom: .25rem; }
+.code-comment { color: #586864; font-style: italic; }
+.welcome-steps li { margin-bottom: .4rem; }
+
+/* ---- Accessibility ----------------------------------------------------------- */
+/* Dark amber on the light page (about 5:1 against white), bright amber on the dark green header. */
+:focus-visible { outline: 3px solid #9A5B00; outline-offset: 2px; }
+.navbar :focus-visible, header.navbar :focus-visible { outline-color: #E8A33D; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+.bslib-navs-card-title { flex-wrap: wrap; align-items: center; row-gap: .25rem; }
+
+/* ---- Brand: Orbit gecko mark + wordmark --------------------------------------- */
+.ema-brand { display: inline-flex; align-items: center; gap: .55rem; line-height: 1; }
+.ema-mark { height: 36px; width: auto; flex: none; }
+.ema-word { font-family: var(--bs-heading-font-family, Georgia, serif); font-weight: 600; font-size: 1.35rem; letter-spacing: .03em; }
+.ema-sub {
+  font-family: var(--bs-body-font-family, system-ui, sans-serif);
+  font-weight: 400; font-size: .8rem; letter-spacing: .01em; opacity: .8;
+  padding-left: .65rem; border-left: 1px solid rgba(255, 255, 255, .3);
+}
+.ema-mark-lg { height: 40px; width: auto; margin-right: .6rem; vertical-align: -10px; }
+@media (max-width: 576px) { .ema-sub { display: none; } .ema-mark { height: 26px; } }
+
+/* ---- Hover help on assumption checks ---------------------------------------- */
+.ema-help-btn {
+  border: 0;
+  background: transparent;
+  padding: 0 .15rem;
+  margin-left: .2rem;
+  color: #1F6B4A;
+  line-height: 1;
+  vertical-align: -.1em;
+  cursor: help;
+  border-radius: 50%;
+}
+.ema-help-btn:hover { color: #14402F; }
+.ema-help-btn:focus-visible { outline: 2px solid #1F6B4A; outline-offset: 2px; }
+.ema-help-pop { --bs-popover-max-width: 340px; --bs-popover-border-color: var(--ema-border); font-size: .85rem; }
+.ema-help-pop .popover-header {
+  background: var(--ema-green-soft);
+  color: #14402F;
+  font-family: var(--bs-heading-font-family, Georgia, serif);
+  font-weight: 600;
+}
+
+/* ---- Plain-language error card ---------------------------------------------- */
+.ema-error-card {
+  background: #FBF3E4;
+  border-left: 4px solid #A93226;
+  border-radius: .5rem;
+  padding: .9rem 1.1rem;
+  margin-bottom: 1rem;
+  color: #3D1712;
+}
+.ema-error-head {
+  font-family: var(--bs-heading-font-family, Georgia, serif);
+  font-weight: 600;
+  font-size: 1.05rem;
+  margin-bottom: .35rem;
+}
+.ema-error-card p { white-space: pre-line; }
+.ema-error-note { color: var(--ema-muted); }
+.ema-error-card details { margin-top: .5rem; }
+.ema-error-card summary { cursor: pointer; font-size: .85rem; color: var(--ema-muted); }
+.ema-error-card pre {
+  white-space: pre-wrap;
+  font-size: .8rem;
+  background: #fff;
+  border: 1px solid var(--ema-border);
+  border-radius: .35rem;
+  padding: .5rem .7rem;
+  margin: .4rem 0 0;
+}
+
+/* ---- Full-screen (zoomed) cards ---------------------------------------------- */
+/* Nothing in an expanded card may shrink below its content; the card body scrolls instead,
+   so the checks table never covers the diagnostic plots. */
+.bslib-card[data-full-screen="true"] .card-body > *,
+.bslib-card[data-full-screen="true"] .tab-pane > * { flex-shrink: 0; }
+
+/* ---- Top-3 features (2026-12-16) ----------------------------------------------- */
+/* Result-table headers that explain themselves on hover / focus. */
+table.dataTable thead th.col-help { text-decoration: underline dotted #6B7F76; text-underline-offset: 3px; cursor: help; }
+/* "How big is the effect?" line and "How to read this plot" caption. */
+.effect-size .badge { cursor: help; font-weight: 600; }
+.plot-note { font-size: .85rem; }
+
+/* ---- "What can EMA do?" features page (2026-12-16) ---------------------------- */
+.ema-nav-btn {
+  color: #fff; background: transparent;
+  border: 1px solid rgba(255, 255, 255, .45);
+  font-weight: 500;
+}
+.ema-nav-btn:hover, .ema-nav-btn:focus-visible { color: #14402F; background: #EAF1ED; border-color: #EAF1ED; }
+.ema-feature-group {
+  text-transform: uppercase; font-size: .72rem; letter-spacing: .08em;
+  color: var(--ema-muted); margin: 1.1rem 0 .4rem;
+}
+.ema-feature-list { list-style: none; padding: 0; margin: 0; border: 1px solid var(--ema-border); border-radius: .6rem; }
+.ema-feature {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .55rem .9rem; border-bottom: 1px solid var(--ema-border);
+}
+.ema-feature:last-child { border-bottom: 0; }
+.ema-feature:hover { background: var(--ema-green-soft); }
+.ema-feature-title { font-family: var(--bs-heading-font-family, Georgia, serif); font-weight: 600; }
+.ema-feature-desc { font-size: .85rem; color: var(--ema-muted); }
+.ema-feature-go { flex: none; white-space: nowrap; }
+@media (max-width: 576px) { .ema-feature { flex-direction: column; align-items: flex-start; } .ema-nav-btn { padding: .2rem .5rem; } }

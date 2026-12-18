@@ -1,0 +1,7 @@
+# Shinylive exports are built by GitHub Actions; never commit them.
+_site/
+docs/
+site/
+.Rhistory
+.RData
+.Rproj.user/
