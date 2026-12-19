@@ -5,8 +5,9 @@
 # glmmTMB: the browser package store (repo.r-wasm.org) has glmmTMB 1.1.15 but only TMB
 # 1.9.11, while glmmTMB asks for TMB >= 1.9.23. R then refuses to load glmmTMB at all, so
 # every glmmTMB model (zero-inflated, negative binomial GLMM, random effects) fell back or
-# failed in the browser. The browser's glmmTMB was compiled against that same TMB 1.9.11,
-# so the two work together; only the version number in glmmTMB's description blocks it.
+# failed in the browser. The browser's glmmTMB was built against newer TMB headers, so it
+# warns about a version mismatch when it loads (has_pkg() hides that), but its fits match
+# desktop R (log-likelihood, estimates, standard errors, random-effect SDs, predictions).
 # This makes a private copy of glmmTMB's description (the rest of the package is linked,
 # not copied) without that minimum, and puts it first on the library path.
 

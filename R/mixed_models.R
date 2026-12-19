@@ -57,7 +57,7 @@ re_sd <- function(fit, group_col) {
     } else if (inherits(fit, "gam")) {
       vc <- NULL
       utils::capture.output(vc <- mgcv::gam.vcomp(fit))
-      if (is.list(vc)) vc <- vc$all
+      if (is.list(vc)) vc <- if (is.matrix(vc$vc)) vc$vc else vc$all   # newer mgcv: list; $all has no names
       if (is.matrix(vc)) unname(vc[sprintf("s(%s)", group_col), "std.dev"]) else unname(vc[sprintf("s(%s)", group_col)])
     } else NA_real_
   }, error = function(e) NA_real_)
