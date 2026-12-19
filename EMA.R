@@ -1036,6 +1036,9 @@ server <- function(input, output, session) {
     if (has_dt) {
       DT::renderDT({
         tab <- expr_fn()
+        # Optional tables (post-hoc, extra) are NULL for most methods; their output can still be
+        # asked to redraw once before its block disappears, so wait quietly instead of erroring.
+        req(is.data.frame(tab) || is.matrix(tab))
         p_cols <- grep("^P_", names(tab), value = TRUE)
         for (pc in p_cols) tab[[pc]] <- vapply(tab[[pc]], fmt_p, character(1))
         extra_args <- list()
@@ -1062,7 +1065,7 @@ server <- function(input, output, session) {
                                  extra_args))
       })
     } else {
-      renderTable(expr_fn())
+      renderTable({ tab <- expr_fn(); req(is.data.frame(tab) || is.matrix(tab)); tab })
     }
   }
 
