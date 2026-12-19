@@ -271,7 +271,7 @@ ASSUMPTION_HELP <- list(
     title = "Zero-inflated model",
     what = "Whether a zero-inflated model, which treats some zeros as 'structural' (for example unsuitable habitat), could be fitted.",
     why = "It is the usual fix when there are more zeros than the count model expects.",
-    action = "If it could not be fitted (or the 'glmmTMB' package is missing), EMA keeps the simpler count model and says so."
+    action = "glmmTMB's default optimiser sometimes cannot finish cleanly on this model (often because the zero-inflation part is not needed, so its estimate drifts towards zero and the fit goes flat), so EMA refits it with a second optimiser (BFGS), and the R code shows that setting. If it still could not be fitted (or the 'glmmTMB' package is missing), EMA keeps the simpler count model and says so. That often means the extra zeros are not strong enough to estimate a separate zero process (small samples and many predictors make this more likely)."
   ),
   list(
     pattern = "^Zero-inflation|^Excess zeros",

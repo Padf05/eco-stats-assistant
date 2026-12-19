@@ -38,7 +38,9 @@ assumption_row <- function(check, metric, p_value, status) {
 
 code_block <- function(...) paste(c(...), collapse = "\n")
 
-has_pkg <- function(pkg) requireNamespace(pkg, quietly = TRUE)
+# suppressWarnings: a first-time package load can warn (e.g. glmmTMB about its TMB build), which is
+# not about any model, so it must not reach a fit's warning list or the convergence row.
+has_pkg <- function(pkg) suppressWarnings(requireNamespace(pkg, quietly = TRUE))
 
 #' TRUE when EMA runs inside a web browser (Shinylive / webR), where packages cannot be installed.
 in_browser <- function() identical(R.version$os, "emscripten")
@@ -1333,18 +1335,24 @@ regression_mixed <- function(d, y, y_type, x_vars, random_id, fml_text) {
     zrow <- assumption_row("Zero-inflation", zmetric, NA, if (zi) "Fail" else "Pass")
     if (zi) {
       zfam <- if (key == "glmm_nb") glmmTMB::nbinom2 else stats::poisson(link = "log")
-      zcw <- fit_one(zfam, zi = TRUE)
+      zcw <- fit_glmmtmb_robust(stats::as.formula(mixed_fml), zfam, d, ziformula = ~1)
       zfam_code <- if (key == "glmm_nb") "glmmTMB::nbinom2" else "poisson(link = \"log\")"
       # A few extra zeros happen by chance, so the zero-inflated model must also
       # fit clearly better: its AIC must be more than 2 units below the simpler model's.
       aic_simple <- stats::AIC(fit)
       aic_zi <- if (is.null(zcw)) NA_real_ else stats::AIC(zcw$value)
       if (!is.null(zcw) && isTRUE(zcw$value$sdr$pdHess)) {
-        code <- c(code, sprintf("fit_zi <- glmmTMB::glmmTMB(%s, ziformula = ~1, family = %s, data = df_clean)", mixed_fml, zfam_code),
+        code <- c(code,
+                  if (isTRUE(zcw$bfgs)) {
+                    c(sprintf("fit_zi <- glmmTMB::glmmTMB(%s, ziformula = ~1, family = %s, data = df_clean,", mixed_fml, zfam_code),
+                      sprintf("  %s)   # second optimiser: the default one could not finish cleanly", ZI_BFGS_CONTROL_CODE))
+                  } else {
+                    sprintf("fit_zi <- glmmTMB::glmmTMB(%s, ziformula = ~1, family = %s, data = df_clean)", mixed_fml, zfam_code)
+                  },
                   sprintf("AIC(%s, fit_zi)   # use the zero-inflated model only if its AIC is more than 2 lower", fit_name))
       }
       if (is.null(zcw) || !isTRUE(zcw$value$sdr$pdHess)) {
-        rows <- rbind(rows, zrow, assumption_row("Zero-inflated model fit", sprintf("A zero-inflated mixed model could not be fitted reliably; %s kept", label), NA, "Warning"))
+        rows <- rbind(rows, zrow, assumption_row("Zero-inflated model fit", sprintf("A zero-inflated mixed model could not be fitted reliably, even with a second optimiser; %s kept", label), NA, "Warning"))
       } else if (!is.finite(aic_zi) || aic_zi >= aic_simple - 2) {
         zrow <- assumption_row("Zero-inflation",
                                sprintf("%s; but a zero-inflated model did not fit better (AIC %.1f vs %.1f, needs to be more than 2 lower), so the extra zeros are likely chance",
@@ -1551,7 +1559,7 @@ regression_count <- function(d, y, fml, fml_text) {
               "# so the Poisson model is kept: its p-values are too optimistic.")
   } else if (over) {
     fit <- nb$value
-    warns <- c(warns, nb$warnings)
+    warns <- nb$warnings   # only the chosen model's warnings, not those of the Poisson it replaces
     key <- "negbin"; label <- "Negative binomial GLM (MASS::glm.nb)"
     fit_name <- "fit_nb"
     code <- c(code, "", "# Overdispersed, so switch to a negative binomial model.",
@@ -1575,17 +1583,21 @@ regression_count <- function(d, y, fml, fml_text) {
   zi_metric <- sprintf("observed %d vs predicted %.1f zeros (ratio %.2f, limit 1.2)", observed_zeros, predicted_zeros, zi_ratio)
   if (zi && !has_pkg("glmmTMB")) zi_metric <- paste(zi_metric, "- install 'glmmTMB' to fit a zero-inflated model")
 
-  zcw <- if (zi && has_pkg("glmmTMB")) {
-    tryCatch(capture_warnings(glmmTMB::glmmTMB(fml, ziformula = ~1, family = glmmTMB::nbinom2, data = d)),
-             error = function(e) NULL)
-  }
+  # fit_glmmtmb_robust() retries with a second optimiser and returns NULL when no fit can be trusted.
+  zcw <- if (zi && has_pkg("glmmTMB")) fit_glmmtmb_robust(fml, glmmTMB::nbinom2, d, ziformula = ~1)
   # A few extra zeros happen by chance, so the zero-inflated model must also
   # fit clearly better: its AIC must be more than 2 units below the simpler model's.
   zi_rejected <- FALSE
   if (!is.null(zcw)) {
     aic_simple <- stats::AIC(fit)
     aic_zi <- stats::AIC(zcw$value)
-    code <- c(code, "fit_zinb <- glmmTMB::glmmTMB(", sprintf("  %s, ziformula = ~1, family = glmmTMB::nbinom2, data = df_clean)", fml_text),
+    code <- c(code, "fit_zinb <- glmmTMB::glmmTMB(",
+              if (isTRUE(zcw$bfgs)) {
+                c(sprintf("  %s, ziformula = ~1, family = glmmTMB::nbinom2, data = df_clean,", fml_text),
+                  sprintf("  %s)   # second optimiser: the default one could not finish cleanly", ZI_BFGS_CONTROL_CODE))
+              } else {
+                sprintf("  %s, ziformula = ~1, family = glmmTMB::nbinom2, data = df_clean)", fml_text)
+              },
               sprintf("AIC(%s, fit_zinb)   # use the zero-inflated model only if its AIC is more than 2 lower", fit_name))
     if (!is.finite(aic_zi) || aic_zi >= aic_simple - 2) {
       zi_rejected <- TRUE
@@ -1599,12 +1611,13 @@ regression_count <- function(d, y, fml, fml_text) {
   zi_status <- if (!zi) "Pass" else if (zi_rejected || !has_pkg("glmmTMB")) "Warning" else "Fail"
   rows <- rbind(rows, assumption_row("Zero-inflation", zi_metric, NA, zi_status))
   if (zi && has_pkg("glmmTMB") && is.null(zcw) && !zi_rejected) {
-    rows <- rbind(rows, assumption_row("Zero-inflated model fit", sprintf("glmmTMB could not fit a zero-inflated model; %s kept", label), NA, "Warning"))
-    code <- c(code, "# Zero-inflated, but glmmTMB::glmmTMB() could not be fitted to these counts, so the model above is kept.")
+    rows <- rbind(rows, assumption_row("Zero-inflated model fit", sprintf("glmmTMB could not fit a zero-inflated model, even with a second optimiser; %s kept", label), NA, "Warning"))
+    code <- c(code, "# Zero-inflated, but glmmTMB::glmmTMB() could not fit a zero-inflated model to these counts",
+              "# (not even with a second optimiser), so the model above is kept.")
   }
   if (!is.null(zcw)) {
     fit <- zcw$value
-    warns <- c(warns, zcw$warnings)
+    warns <- zcw$warnings   # only the chosen model's warnings, not those of the models it replaced
     key <- "zinb"; label <- "Zero-inflated negative binomial (glmmTMB)"
     cf <- summary(fit)$coefficients
     tab <- rbind(coef_table(cf$cond, exp_label = "Rate_Ratio"),

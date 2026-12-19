@@ -57,7 +57,7 @@ re_sd <- function(fit, group_col) {
     } else if (inherits(fit, "gam")) {
       vc <- NULL
       utils::capture.output(vc <- mgcv::gam.vcomp(fit))
-      if (is.list(vc)) vc <- vc$all
+      if (is.list(vc)) vc <- if (is.matrix(vc$vc)) vc$vc else vc$all   # newer mgcv: list; $all has no names
       if (is.matrix(vc)) unname(vc[sprintf("s(%s)", group_col), "std.dev"]) else unname(vc[sprintf("s(%s)", group_col)])
     } else NA_real_
   }, error = function(e) NA_real_)
@@ -90,6 +90,37 @@ re_variance_row <- function(fit, group_col, scale_note = "") {
     sprintf("SD between groups = %.3f%s", s, scale_note)
   }
   assumption_row(sprintf("Random-effect variance (%s)", group_col), metric, NA, if (sing) "Warning" else "Pass")
+}
+
+#' The control argument written into scripts when the second optimiser is used.
+ZI_BFGS_CONTROL_CODE <- "control = glmmTMB::glmmTMBControl(optimizer = optim, optArgs = list(method = \"BFGS\"), optCtrl = list(maxit = 1000))"
+
+#' TRUE when a glmmTMB fit can be trusted: positive-definite Hessian and a finite AIC.
+glmmtmb_ok <- function(fit) {
+  inherits(fit, "glmmTMB") && isTRUE(fit$sdr$pdHess) && is.finite(stats::AIC(fit))
+}
+
+#' Fit a glmmTMB model, retrying with a second optimiser when the first one fails.
+#'
+#' glmmTMB's default optimiser (nlminb) often cannot finish cleanly on a zero-inflated
+#' model whose extra parameters drift to their limits (zero-inflation -> 0, theta -> Inf),
+#' for example when the counts are no more spread out than a Poisson model expects: the
+#' likelihood is flat there, and more iterations do not help. optim's BFGS method stops at
+#' a usable point on that flat ridge (same log-likelihood, positive-definite Hessian), which
+#' is all the AIC comparison needs; the zi and dispersion SEs of such a fit mean little.
+#' Returns capture_warnings() output plus `bfgs` (TRUE when the second optimiser was
+#' used, so the script can show the same control setting), or NULL when no fit can be trusted.
+fit_glmmtmb_robust <- function(fml, family, data, ziformula = ~0) {
+  try_fit <- function(control) {
+    tryCatch(capture_warnings(glmmTMB::glmmTMB(fml, ziformula = ziformula, family = family, data = data, control = control)),
+             error = function(e) NULL)
+  }
+  first <- try_fit(glmmTMB::glmmTMBControl())
+  if (!is.null(first) && glmmtmb_ok(first$value) && length(first$warnings) == 0) return(c(first, bfgs = FALSE))
+  second <- try_fit(glmmTMB::glmmTMBControl(optimizer = stats::optim, optArgs = list(method = "BFGS"), optCtrl = list(maxit = 1000)))
+  if (!is.null(second) && glmmtmb_ok(second$value)) return(c(second, bfgs = TRUE))
+  if (!is.null(first) && glmmtmb_ok(first$value)) return(c(first, bfgs = FALSE))
+  NULL
 }
 
 #' glmmTMB reports an unreliable fit through its Hessian instead of a warning.
