@@ -1072,13 +1072,22 @@ run_count_model <- function(df, response, predictors, group_col = NULL) {
                       error = function(e) NULL))
   }
   nb_size <- if (grouped) "sigma(fit_nb)" else "fit_nb$theta"
-  fit_code <- code_block(
+  # The zero-inflated model is tried first here: glmmTMB's default optimiser often stops on it
+  # (e.g. when the counts have no extra spread), and a second optimiser (BFGS) usually fixes that.
+  # The script then shows that same setting. If neither works, it is left out and a row says why.
+  zinb_try <- if (use_zinb) fit_glmmtmb_robust(stats::as.formula(fml_text), glmmTMB::nbinom2, ex$df_clean, ziformula = ~1)
+  zinb_failed <- use_zinb && is.null(zinb_try)
+  if (zinb_failed) use_zinb <- FALSE
+  zinb_bfgs <- isTRUE(zinb_try$bfgs)
+  pois_code <- code_block(
     "# ---- Step 2: fit the candidate count models ----",
     if (grouped) sprintf("# (1 | %s) = each %s gets its own baseline: repeated samples of one %s are not independent.",
                          r_name(group_col), group_col, group_col),
     "# Poisson: the variance equals the mean.",
     if (grouped) sprintf("fit_poisson <- glmmTMB::glmmTMB(%s, family = poisson(link = \"log\"), data = df_clean)", fml_text)
-    else sprintf("fit_poisson <- glm(%s, family = poisson(link = \"log\"), data = df_clean)", fml_text),
+    else sprintf("fit_poisson <- glm(%s, family = poisson(link = \"log\"), data = df_clean)", fml_text)
+  )
+  nb_code <- code_block(
     if (use_nb) c(
       "# Negative binomial: the variance can exceed the mean (clumped organisms).",
       if (grouped) sprintf("fit_nb <- glmmTMB::glmmTMB(%s, family = glmmTMB::nbinom2, data = df_clean)", fml_text)
@@ -1086,11 +1095,21 @@ run_count_model <- function(df, response, predictors, group_col = NULL) {
     ) else c(
       sprintf("# Negative binomial skipped: %s could not be fitted because these counts are", if (grouped) "a negative binomial GLMM" else "MASS::glm.nb()"),
       "# no more variable than a Poisson model expects, so there is no extra spread to model."
-    ),
-    if (use_zinb) c(
+    )
+  )
+  zinb_code <- if (use_zinb) {
+    code_block(
       "# Zero-inflated negative binomial: an extra process creates 'structural' zeros (e.g. unsuitable habitat).",
-      sprintf("fit_zinb <- glmmTMB::glmmTMB(%s, ziformula = ~1, family = glmmTMB::nbinom2, data = df_clean)", fml_text)
-    ),
+      if (zinb_bfgs) c(
+        sprintf("fit_zinb <- glmmTMB::glmmTMB(%s, ziformula = ~1, family = glmmTMB::nbinom2, data = df_clean,", fml_text),
+        sprintf("  %s)   # second optimiser: the default one could not finish cleanly", ZI_BFGS_CONTROL_CODE)
+      ) else sprintf("fit_zinb <- glmmTMB::glmmTMB(%s, ziformula = ~1, family = glmmTMB::nbinom2, data = df_clean)", fml_text)
+    )
+  } else if (zinb_failed) {
+    code_block("# Zero-inflated negative binomial skipped: glmmTMB could not fit it to these counts,",
+               "# not even with a second optimiser (usually there is no clear sign of extra zeros).")
+  }
+  diag_code <- code_block(
     "",
     "# ---- Step 3: dispersion and zero diagnostics ----",
     if (grouped) "phi <- sum(residuals(fit_poisson, type = \"pearson\")^2) / df.residual(fit_poisson)"
@@ -1113,7 +1132,12 @@ run_count_model <- function(df, response, predictors, group_col = NULL) {
     sprintf("model_aic <- AIC(fit_poisson%s%s)", if (use_nb) ", fit_nb" else "", if (use_zinb) ", fit_zinb" else ""),
     "model_aic"
   )
-  warns <- run_code(ex, fit_code)
+  fit_code <- code_block(pois_code, nb_code, zinb_code, diag_code)
+  # Fit each candidate on its own so the convergence row reports only the chosen model's warnings,
+  # not those of a candidate that lost (e.g. glm.nb when the counts have no extra spread).
+  cand_warns <- list(fit_poisson = run_code(ex, pois_code), fit_nb = run_code(ex, nb_code),
+                     fit_zinb = if (use_zinb) run_code(ex, zinb_code) else character(0))
+  warns <- run_code(ex, diag_code)
   n <- nrow(ex$df_clean)
 
   aic_tab <- ex$model_aic
@@ -1146,7 +1170,7 @@ run_count_model <- function(df, response, predictors, group_col = NULL) {
     else "exp(coef(fit))   # rate ratios: multiplicative effect on the expected count",
     "sum(residuals(fit, type = \"pearson\")^2) / df.residual(fit)   # near 1 = the chosen model handles the spread"
   )
-  warns <- c(warns, run_code(ex, choose_code))
+  warns <- c(warns, cand_warns[[chosen_name]], run_code(ex, choose_code))
   fit <- ex$fit
   resid_disp <- sum(stats::residuals(fit, type = "pearson")^2) / stats::df.residual(fit)
 
@@ -1176,7 +1200,15 @@ run_count_model <- function(df, response, predictors, group_col = NULL) {
                      NA, if (phi > 1.5) "Warning" else "Pass")
     }
   )
-  if (!use_zinb) {
+  if (zinb_failed) {
+    # Only a problem when the best simpler model still under-predicts the zeros.
+    excess_left <- if (use_nb) ratio_nb > 1.2 else ratio_p > 1.2
+    rows <- rbind(rows, assumption_row("Zero-inflated model",
+                                       paste("Not fitted: glmmTMB could not fit it to these counts, even with a second optimiser;",
+                                             if (excess_left) "the extra zeros are not modelled, so treat the results with caution"
+                                             else "the other models already predict the zeros well, so nothing is lost"),
+                                       NA, if (excess_left) "Warning" else "Pass"))
+  } else if (!use_zinb) {
     rows <- rbind(rows, assumption_row("Zero-inflated model",
                                        if (!any(yv == 0)) "Not fitted: there are no zeros in the data" else "Not fitted: install the 'glmmTMB' package to compare it",
                                        NA, if (!any(yv == 0)) "Pass" else "Warning"))
