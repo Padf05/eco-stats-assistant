@@ -22,12 +22,12 @@ install.packages(c("shiny", "bslib", "bsicons", "DT", "ggplot2", "car", "lmtest"
 shiny::runGitHub("eco-stats-assistant", "Padf05")
 ```
 
-A "glass-box" Shiny app for ecology students: pick a dataset, pick a test or an ecological
+A Shiny app for ecology students: pick a dataset, pick a test or an ecological
 model (ordination, species distribution, count models, population ODEs), and the app
-checks the assumptions, chooses the method, explains why in plain English, and gives you
+checks the assumptions, chooses the method, explains why, and gives you
 the exact R code (downloadable as a `.R` script).
 
-See `CLAUDE.md` for the full specification.
+See `README.md` for the full specification.
 
 ## Run a downloaded copy
 
